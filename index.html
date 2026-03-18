@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>AR Campus Navigator BGE-2078</title>
+<!-- Leaflet -->	
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<!-- Leaflet Routing Machine -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css"/>
+<!-- Three.js for 3D models -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<!-- GLTFLoader for 3D models -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<!-- OSM Buildings -->
+<link href="https://cdn.osmbuildings.org/4.1.1/OSMBuildings.css" rel="stylesheet">
+<!-- Font Awesome -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="style.css"/>
+
+<style>
+
+
+</style>
+</head>
+<body>
+
+<!-- Permission Request Modal -->
+<div id="permissionRequest">
+<div class="permission-container">
+    <div class="permission-header">
+        <h2>Welcome to AR Campus Navigator</h2>
+        <p>To provide the best experience, we need your permission to access location and camera services.</p>
+    </div>
+    
+    <div class="permission-features">
+        <div class="permission-feature">
+            <i class="fas fa-map-marker-alt"></i>
+            <div>
+                <h4>Location Services</h4>
+                <p>For accurate navigation and building detection on campus</p>
+            </div>
+        </div>
+        <div class="permission-feature">
+            <i class="fas fa-camera"></i>
+            <div>
+                <h4>Camera Access</h4>
+                <p>For augmented reality mode to overlay directions in real-world view</p>
+            </div>
+        </div>
+        <div class="permission-feature">
+            <i class="fas fa-compass"></i>
+            <div>
+                <h4>Device Orientation</h4>
+                <p>For accurate direction tracking in AR navigation mode</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="permission-actions">
+        <button class="permission-btn secondary" id="skipPermissions">
+            <i class="fas fa-play-circle"></i> Skip for Now
+        </button>
+        <button class="permission-btn primary" id="grantPermissions">
+            <i class="fas fa-check-circle"></i> Grant Permissions
+        </button>
+    </div>
+    
+    <div class="permission-note">
+        <p>You can always grant these permissions later in your browser settings. Some features may be limited without permissions.</p>
+    </div>
+</div>
+</div>
+
+<!-- Camera Permission Request Modal -->
+<div id="cameraPermissionRequest">
+<div class="camera-permission-container">
+    <div class="camera-permission-header">
+        <h2>Camera Access Required</h2>
+        <p>AR Navigation Mode requires camera access to overlay directions on your camera view.</p>
+    </div>
+    
+    <div class="camera-permission-actions">
+        <button class="camera-permission-btn secondary" id="skipCameraPermission">
+            <i class="fas fa-times-circle"></i> Cancel
+        </button>
+        <button class="camera-permission-btn primary" id="grantCameraPermission">
+            <i class="fas fa-camera"></i> Allow Camera Access
+        </button>
+    </div>
+    
+    <div class="permission-note">
+        <p>Without camera access, AR mode will show a simulated view instead of live camera feed.</p>
+    </div>
+</div>
+</div>
+
+<!-- Login Modal -->
+<div id="loginModal">
+<div class="login-container">
+    <div class="login-header">
+        <h2>Welcome Back</h2>
+        <p>Sign in to access AR Campus Navigator</p>
+    </div>
+    <form class="login-form" id="loginForm">
+        <div class="form-group">
+            <label for="email">Email Address</label>
+            <input type="email" id="email" placeholder="Enter your email" required>
+        </div>
+        <div class="form-group">
+            <label for="password">Password</label>
+            <input type="password" id="password" placeholder="Enter your password" required>
+        </div>
+        <button type="submit" class="login-btn">Sign In</button>
+    </form>
+    <div class="toggle-form">
+        <p>Don't have an account? <a id="showRegister">Sign Up</a></p>
+    </div>
+    <div class="login-footer">
+        <p>By continuing, you agree to our Terms of Service</p>
+    </div>
+</div>
+</div>
+
+<!-- Register Modal -->
+<div id="registerModal" style="display:none">
+<div class="login-container">
+    <div class="login-header">
+        <h2>Create Account</h2>
+        <p>Sign up to access AR Campus Navigator</p>
+    </div>
+    <form class="login-form" id="registerForm">
+        <div class="form-group">
+            <label for="fullName">Full Name</label>
+            <input type="text" id="fullName" placeholder="Enter your full name" required>
+        </div>
+        <div class="form-group">
+            <label for="regEmail">Email Address</label>
+            <input type="email" id="regEmail" placeholder="Enter your email" required>
+        </div>
+        <div class="form-group">
+            <label for="regPassword">Password</label>
+            <input type="password" id="regPassword" placeholder="Create a password" required>
+        </div>
+        <div class="form-group">
+            <label for="confirmPassword">Confirm Password</label>
+            <input type="password" id="confirmPassword" placeholder="Confirm your password" required>
+        </div>
+        <button type="submit" class="login-btn">Create Account</button>
+    </form>
+    <div class="toggle-form">
+        <p>Already have an account? <a id="showLogin">Sign In</a></p>
+    </div>
+    <div class="login-footer">
+        <p>By continuing, you agree to our Terms of Service</p>
+    </div>
+</div>
+</div>
+
+<!-- Route Status Indicator -->
+<div class="route-status" id="routeStatus"></div>
+
+<!-- NEW: Route Cache Indicator -->
+<div class="route-cache-indicator" id="routeCacheIndicator">Using cached route</div>
+
+<div id="splash">
+<!-- Pashchimanchal Campus Logo -->
+<img src="campus_logo.png" alt="Pashchimanchal Campus Logo" class="splash-logo" onerror="this.style.display='none'">
+
+<!-- Premium Arc Reactor -->
+<div class="arc-container">
+  <div class="arc-reactor">
+    <div class="core"></div>
+    <div class="ring inner-ring"></div>
+    <div class="ring outer-ring"></div>
+    <div class="marks-container">
+      <!-- 12 Marks, simple css generation -->
+      <div class="mark" style="transform: rotate(0deg)"></div>
+      <div class="mark" style="transform: rotate(30deg)"></div>
+      <div class="mark" style="transform: rotate(60deg)"></div>
+      <div class="mark" style="transform: rotate(90deg)"></div>
+      <div class="mark" style="transform: rotate(120deg)"></div>
+      <div class="mark" style="transform: rotate(150deg)"></div>
+      <div class="mark" style="transform: rotate(180deg)"></div>
+      <div class="mark" style="transform: rotate(210deg)"></div>
+      <div class="mark" style="transform: rotate(240deg)"></div>
+      <div class="mark" style="transform: rotate(270deg)"></div>
+      <div class="mark" style="transform: rotate(300deg)"></div>
+      <div class="mark" style="transform: rotate(330deg)"></div>
+    </div>
+  </div>
+</div>
+
+<div class="card glassmorphism-card">
+<h1 class="glow-text">Welcome to Augmented Reality App</h1>
+<p class="subtitle"><strong>Name:</strong> Dipendra Thakur<br>AR Campus Navigator WRC Pashchimanchal Campus</p>
+<button id="startBtn" class="premium-btn">
+    <span>INITIALIZE SYSTEM</span>
+    <div class="btn-glow"></div>
+</button>
+</div>
+</div>
+
+<div id="app">
+<!-- User Menu -->
+<div id="userMenu">
+    <button class="user-menu-btn" id="userMenuBtn">
+        <i class="fas fa-user-circle"></i>
+        <span id="userName">User</span>
+        <i class="fas fa-chevron-down"></i>
+    </button>
+    <div class="user-dropdown" id="userDropdown">
+        <button id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Logout</button>
+    </div>
+</div>
+
+<!-- Location Request Button - NEW -->
+<button id="locationRequestBtn" style="display:none">
+    <i class="fas fa-location-arrow"></i> Allow Location
+</button>
+
+<!-- Interactive App Modes Dropdown -->
+<div class="interactive-dropdown top-center" id="modesDropdownWrapper">
+    <button class="premium-btn primary-glow toggle-btn" onclick="this.parentElement.classList.toggle('active')">
+        <i class="fas fa-layer-group"></i> <span>App Modes</span>
+    </button>
+    <div class="dropdown-panel glassmorphism-card" id="controls" style="padding:15px; width:200px;">
+        <button class="ctl" id="mapBtn"><i class="fas fa-map"></i> Map Mode</button>
+        <button class="ctl" id="arBtn"><i class="fas fa-vr-cardboard"></i> AR Nav</button>
+        <button class="ctl" id="modelBtn"><i class="fas fa-cube"></i> 3D Models</button>
+        <button class="ctl" id="measureBtn"><i class="fas fa-ruler-combined"></i> Geodetic</button>
+        <button class="ctl" id="osmBtn"><i class="fas fa-city"></i> OSM 3D</button>
+    </div>
+</div>
+
+<!-- Building selection panel - Near App Modes -->
+<div id="panel" class="glassmorphism-card" style="padding: 15px; max-width: 90vw; max-height: 70vh; overflow-y:auto;">
+    <label style="font-size: 13px; display:block; margin-bottom:5px;"><strong>Choose building </strong></label>
+    <select id="buildingSelect" style="margin-bottom:10px; width:100%; font-size: 13px;"><option value="">— Loading —</option></select>
+
+    <div id="routeTypeSelection">
+      <div class="small" style="font-size: 12px; margin-bottom:5px;">Select route type:</div>
+      <div class="route-type-options" style="display:flex; gap:8px;">
+        <button class="route-type-btn active" data-type="foot" style="flex:1; padding: 6px 10px; font-size: 12px;">Footpath</button>
+        <button class="route-type-btn" data-type="car" style="flex:1; padding: 6px 10px; font-size: 12px;">Transportation</button>
+      </div>
+    </div>
+
+    <div id="sourceRow" style="display:flex; gap:8px; margin-top:10px;">
+      <button id="useFixed" class="premium-btn secondary" title="Use fixed campus list" style="flex:1; padding: 6px 10px; font-size: 12px;">Fixed campus</button>
+      <button id="useOSM" class="premium-btn secondary" title="Load buildings from OpenStreetMap" style="flex:1; padding: 6px 10px; font-size: 12px;">Load OSM</button>
+    </div>
+
+    <button id="refreshBlds" class="premium-btn secondary" style="width:100%; margin-top:8px; padding: 8px; font-size: 12px;">Refresh nearby buildings</button>
+</div>
+
+<!-- Map Type Controls -->
+<div class="interactive-dropdown top-right" id="mapTypeWrapper">
+    <button class="premium-btn primary-glow toggle-btn" id="mapTypeToggle" onclick="this.parentElement.classList.toggle('active')">
+        <i class="fas fa-layer-group"></i> Map Type
+    </button>
+    <div id="mapTypeControls" class="dropdown-panel glassmorphism-card" style="padding:10px;">
+        <button class="map-type-btn active" data-type="osm">Standard</button>
+        <button class="map-type-btn" data-type="satellite">Satellite</button>
+        <button class="map-type-btn" data-type="terrain">Terrain</button>
+        <button class="map-type-btn" data-type="cycle">Cycle</button>
+        <button class="map-type-btn" data-type="transport">Transport</button>
+    </div>
+</div>
+
+<!-- Enhanced Compass -->
+<div class="enhanced-compass" id="enhancedCompass" style="display:none">
+    <div class="enhanced-compass-inner">
+        <div class="enhanced-compass-ring"></div>
+        <div class="enhanced-compass-cardinal north">N</div>
+        <div class="enhanced-compass-cardinal east">E</div>
+        <div class="enhanced-compass-cardinal south">S</div>
+        <div class="enhanced-compass-cardinal west">W</div>
+        <div class="enhanced-compass-needle" id="enhancedCompassNeedle"></div>
+        <div class="enhanced-compass-center"></div>
+        <div class="enhanced-compass-degree" id="enhancedCompassDegree">0°</div>
+    </div>
+</div>
+
+<!-- Geodetic Measurement Controls - NEW -->
+<div id="measureControls" style="display:none">
+<h3>Geodetic Measurement Tools</h3>
+
+<div class="measure-tools">
+  <button class="measure-tool-btn active" data-tool="distance">Distance</button>
+  <button class="measure-tool-btn" data-tool="area">Area</button>
+  <button class="measure-tool-btn" data-tool="point">Point</button>
+</div>
+
+<div class="measure-control-group">
+  <div class="measure-control-label">POINT COLOR</div>
+  <div class="measure-color-picker">
+    <div class="color-option active" style="background:#FF5252;" data-color="#FF5252"></div>
+    <div class="color-option" style="background:#4CAF50;" data-color="#4CAF50"></div>
+    <div class="color-option" style="background:#2196F3;" data-color="#2196F3"></div>
+    <div class="color-option" style="background:#FFC107;" data-color="#FFC107"></div>
+    <div class="color-option" style="background:#9C27B0;" data-color="#9C27B0"></div>
+  </div>
+</div>
+
+<div class="measure-control-group">
+  <div class="measure-control-label">POINT SYMBOL</div>
+  <div class="measure-symbol-picker">
+    <div class="symbol-option active" data-symbol="circle">●</div>
+    <div class="symbol-option" data-symbol="square">■</div>
+    <div class="symbol-option" data-symbol="triangle">▲</div>
+    <div class="symbol-option" data-symbol="star">★</div>
+    <div class="symbol-option" data-symbol="pin">📍</div>
+  </div>
+</div>
+
+<div class="measure-control-group">
+  <div class="measure-control-label">STROKE WIDTH</div>
+  <div class="measure-control-value" id="measureStrokeValue">3px</div>
+  <input type="range" min="1" max="10" value="3" class="measure-slider" id="measureStrokeSlider">
+</div>
+
+<div class="measure-control-group">
+  <div class="measure-control-label">FILL OPACITY</div>
+  <div class="measure-control-value" id="measureOpacityValue">0.5</div>
+  <input type="range" min="0" max="100" value="50" class="measure-slider" id="measureOpacitySlider">
+</div>
+
+<div class="measure-results" id="measureResults">
+  <div class="measure-result-item">
+    <div class="measure-result-label">Current Tool</div>
+    <div class="measure-result-value" id="currentTool">Distance Measurement</div>
+  </div>
+  <div class="measure-result-item">
+    <div class="measure-result-label">Points</div>
+    <div class="measure-result-value" id="pointsCount">0</div>
+  </div>
+  <div class="measure-result-item">
+    <div class="measure-result-label">Result</div>
+    <div class="measure-result-value" id="measureResult">-</div>
+  </div>
+</div>
+
+<div class="measure-control-row">
+  <button class="measure-control-btn" id="undoBtn" title="Undo (Ctrl+Z)">↶</button>
+  <button class="measure-control-btn" id="redoBtn" title="Redo (Ctrl+Y)">↷</button>
+  <button class="measure-control-btn" id="clearBtn" title="Clear All">×</button>
+</div>
+
+<button class="measure-btn primary" id="exportBtn" style="width:100%;padding:12px;margin-top:10px">Export Data</button>
+
+</div>
+
+<!-- OSM Buildings Controls - UPDATED with integrated search -->
+<div id="osmControls" style="display:none">
+<div class="panel-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+    <h3 style="margin:0;">OSM Buildings 3D</h3>
+    <button onclick="document.getElementById('mapBtn').click()" class="premium-btn secondary" style="padding: 5px 10px; font-size:12px; height:auto; width:auto;"><i class="fas fa-times"></i> Exit</button>
+</div>
+
+<!-- Search Section - ADDED here -->
+<div class="search-container">
+  <div class="osm-control-label">WORLDWIDE LOCATION SEARCH</div>
+  <input type="text" class="search-input" id="osmSearchInput" placeholder="Search any location worldwide...">
+  <button class="search-button" id="osmSearchButton">Search Location</button>
+  <div class="search-results" id="osmSearchResults"></div>
+</div>
+
+<div class="osm-control-group">
+  <div class="osm-control-label">TILT</div>
+  <div class="osm-control-value" id="osmTiltValue">0°</div>
+  <input type="range" min="0" max="80" value="0" class="osm-slider" id="osmTiltSlider">
+  <div class="osm-control-row">
+    <button class="osm-control-btn" id="osmTiltDown">-</button>
+    <button class="osm-control-btn" id="osmTiltUp">+</button>
+  </div>
+</div>
+
+<div class="osm-control-group">
+  <div class="osm-control-label">ROTATION</div>
+  <div class="osm-control-value" id="osmRotationValue">0°</div>
+  <input type="range" min="0" max="360" value="0" class="osm-slider" id="osmRotationSlider">
+  <div class="osm-control-row">
+    <button class="osm-control-btn" id="osmRotateLeft">←</button>
+    <button class="osm-control-btn" id="osmRotateRight">→</button>
+  </div>
+  <button class="osm-auto-rotate-btn" id="osmToggleRotation">Auto Rotate</button>
+</div>
+
+<div class="osm-control-group">
+  <div class="osm-control-label">ZOOM</div>
+  <div class="osm-control-value" id="osmZoomValue">16</div>
+  <input type="range" min="15" max="20" value="16" class="osm-slider" id="osmZoomSlider">
+  <div class="osm-control-row">
+    <button class="osm-control-btn" id="osmZoomOut">-</button>
+    <button class="osm-control-btn" id="osmZoomIn">+</button>
+  </div>
+</div>
+
+<div class="osm-control-group">
+  <div class="osm-control-label">QUICK LOCATIONS</div>
+  <div class="osm-locations-grid">
+    <button class="osm-location-btn current-location" id="osmCurrentLocationBtn"> My Location</button>
+    <button class="osm-location-btn" data-lat="40.7128" data-lon="-74.0060">New York</button>
+    <button class="osm-location-btn" data-lat="51.5074" data-lon="-0.1278">London</button>
+    <button class="osm-location-btn" data-lat="35.6762" data-lon="139.6503">Tokyo</button>
+    <button class="osm-location-btn" data-lat="48.8566" data-lon="2.3522">Paris</button>
+    <button class="osm-location-btn" data-lat="37.7749" data-lon="-122.4194">San Francisco</button>
+  </div>
+</div>
+
+<button class="osm-btn primary" id="osmResetView" style="width:100%;padding:12px;margin-top:10px">Reset to My Location</button>
+
+</div>
+
+<div id="map"></div>
+
+<div id="cameraView">
+<video id="cam" autoplay playsinline muted></video>
+<canvas id="arCanvas"></canvas>
+
+<!-- Direction Guide -->
+<div class="direction-guide" id="directionGuide" style="display:none">
+  <div class="building-name" id="guideBuildingName">Building Name</div>
+  <div class="bearing-info" id="guideBearingInfo">Bearing: <span class="bearing-value">0.00°</span> • Distance: <span class="distance-value">0.00m</span></div>
+</div>
+
+<!-- Compass for direction reference - MOVED TO RIGHT SIDE -->
+<div class="compass" id="oldCompass">
+  <div class="compass-inner">
+    <div class="compass-north">N</div>
+    <div class="compass-needle" id="compassNeedle"></div>
+    <div class="compass-center"></div>
+    <div class="compass-degree" id="compassDegree">0°</div>
+  </div>
+</div>
+
+<!-- Mini map for AR navigation -->
+<div id="miniMap"></div>
+<div class="direction-indicator" id="directionIndicator"></div>
+
+<!-- Navigation instructions -->
+<div id="navigationInfo">
+  <div id="navText">Select a destination to begin navigation</div>
+  <div class="distance-bar">
+    <div class="distance-progress" style="width: 0%"></div>
+  </div>
+</div>
+
+<!-- labels and dots will be created dynamically -->
+
+</div>
+
+<!-- OSM Buildings View -->
+<div id="osmBuildingsView"></div>
+
+<!-- 3D Model Viewer - FIXED layout -->
+<div id="modelViewer">
+<button id="closeModelViewer">✕</button>
+<div class="model-viewer-background">
+    <div class="model-gradient-bg"></div>
+    <div class="model-floating-shapes">
+        <div class="model-shape"></div>
+        <div class="model-shape"></div>
+        <div class="model-shape"></div>
+        <div class="model-shape"></div>
+    </div>
+    <div class="model-grid-lines"></div>
+</div>
+
+<div class="model-viewer-header">
+    <h1>Western Regional Campus</h1>
+    <p class="model-viewer-subtitle">Explore these beautifully rendered game-ready models of Seoul City, created in Blender with PBR materials.</p>
+    
+  <div class="model-selector">
+    <button class="model-selector-btn active" data-model="seoul">
+        <i class="fas fa-city"></i> Dummy Model Seoul City
+    </button>
+    <button class="model-selector-btn" data-model="free3d">
+        <i class="fas fa-building"></i> RIC Building
+    </button>
+    <button class="model-selector-btn" data-model="wrc">
+        <i class="fas fa-university"></i> WRC Model
+    </button>
+</div>
+<div class="model-viewer-container">
+    <div class="model-viewer-main">
+       <div class="model-viewer-wrapper">
+    <!-- Seoul City Model (Default) -->
+    <iframe id="seoul-model" title="Seoul City | Gameready | Render | Blender | PBR" 
+            frameborder="0" 
+            allowfullscreen 
+            mozallowfullscreen="true" 
+            webkitallowfullscreen="true" 
+            allow="autoplay; fullscreen; xr-spatial-tracking" 
+            xr-spatial-tracking 
+            execution-while-out-of-viewport 
+            execution-while-not-rendered 
+            web-share 
+            src="https://sketchfab.com/models/437c621c016c4f15a68b106ba2c4db87/embed">
+    </iframe>
+    
+    <!-- Free3D Model -->
+    <iframe id="free3d-model" style="display: none;"
+            title="Model Baba" 
+            frameborder="0" 
+            allowfullscreen 
+            mozallowfullscreen="true" 
+            webkitallowfullscreen="true" 
+            allow="autoplay; fullscreen; xr-spatial-tracking" 
+            xr-spatial-tracking 
+            execution-while-out-of-viewport 
+            execution-while-not-rendered 
+            web-share 
+            src="https://sketchfab.com/models/188ce0429490415a82962b72678c1227/embed">
+    </iframe>
+    
+    <!-- WRC Model (Your new link) -->
+    <iframe id="wrc-model" style="display: none;"
+            title="WRC 3D Model" 
+            frameborder="0" 
+            allowfullscreen 
+            mozallowfullscreen="true" 
+            webkitallowfullscreen="true" 
+            allow="autoplay; fullscreen; xr-spatial-tracking" 
+            xr-spatial-tracking 
+            execution-while-out-of-viewport 
+            execution-while-not-rendered 
+            web-share 
+            src="https://lcc-viewer.xgrids.com/pub/dbdxnc-ric_wrc">
+    </iframe>
+</div>
+        <div class="model-viewer-info">
+            <p id="model-info-text">
+                <a href="https://sketchfab.com/3d-models/seoul-city-gameready-render-blender-pbr-437c621c016c4f15a68b106ba2c4db87?utm_medium=embed&utm_campaign=share-popup&utm_content=437c621c016c4f15a68b106ba2c4db87" target="_blank" rel="nofollow">
+                    Seoul City | Gameready | Render | Blender | PBR
+                </a> by 
+                <a href="https://sketchfab.com/abhayexe?utm_medium=embed&utm_campaign=share-popup&utm_content=437c621c016c4f15a68b106ba2c4db87" target="_blank" rel="nofollow">
+                    abhayexe
+                </a> on 
+                <a href="https://sketchfab.com?utm_medium=embed&utm_campaign=share-popup&utm_content=437c621c016c4f15a68b106ba2c4db87" target="_blank" rel="nofollow">
+                    Sketchfab
+                </a>
+            </p>
+        </div>
+    </div>
+    
+    <div class="model-viewer-sidebar">
+        <div class="model-viewer-card">
+            <h2>Model Details</h2>
+            <ul class="model-viewer-details-list" id="model-details">
+                <li>
+                    <span class="value">Type: 3D Model</span>
+                </li>
+                <li>
+                    <span class="value">Software: Blender</span>
+                </li>
+                <li>
+                    <span class="value">Rendering: PBR Materials</span>
+                </li>
+                <li>
+                    <span class="value">Creator: abhayexe</span>
+                </li>
+                <li>
+                    <span class="value">Platform: Sketchfab</span>
+                </li>
+            </ul>
+        </div>
+        
+        <div class="model-viewer-card" id="wrc-attributes">
+            <h2>WRC Educational Attributes</h2>
+            <ul class="model-viewer-details-list" style="color: #bbb;">
+                <li style="display:flex; justify-content:space-between;"><span style="color:#00f3ff; font-weight:bold;">Institution</span> <span class="value">Western Regional Campus (WRC)</span></li>
+                <li style="display:flex; justify-content:space-between;"><span style="color:#00f3ff; font-weight:bold;">Affiliation</span> <span class="value">Tribhuvan University (IOE)</span></li>
+                <li style="display:flex; justify-content:space-between;"><span style="color:#00f3ff; font-weight:bold;">Established</span> <span class="value">1981 AD</span></li>
+                <li style="display:flex; justify-content:space-between;"><span style="color:#00f3ff; font-weight:bold;">Programs</span> <span class="value">Civil, Electrical, Mechanical, Computer...</span></li>
+                <li style="display:flex; justify-content:space-between;"><span style="color:#00f3ff; font-weight:bold;">Facilities</span> <span class="value">Library, Labs, Hostels, Workshops</span></li>
+            </ul>
+
+            <!-- Admin Contact Profile -->
+            <h3 style="margin-top:20px; color:#00f3ff; font-size:16px;">Admin & Contact</h3>
+            <div style="display:flex; align-items:center; gap:15px; margin-top:10px; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px; border: 1px solid rgba(0, 243, 255, 0.2);">
+                <img src="author_profile.jpg" alt="Admin Profile" style="width:50px; height:50px; border-radius:50%; border:2px solid #00f3ff; object-fit: cover;" onerror="this.style.display='none'">
+                <div>
+                    <div style="color:#fff; font-weight:bold; font-size: 14px;">Dipendra Thakur</div>
+                    <div style="color:#bbb; font-size:11px;">pas078bge016wrc@gmail.com</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="model-viewer-card">
+            <h2>Viewer Controls</h2>
+            <p>Use your mouse to explore the model:</p>
+            <ul class="model-viewer-details-list">
+                <li>Left-click + drag to rotate</li>
+                <li>Right-click + drag to pan</li>
+                <li>Scroll to zoom in/out</li>
+            </ul>
+            
+            <div class="model-viewer-controls">
+                <button class="model-viewer-control-btn" id="reset-view">
+                    <i class="fas fa-redo"></i> Reset View
+                </button>
+                <button class="model-viewer-control-btn" id="fullscreen-btn">
+                    <i class="fas fa-expand"></i> Fullscreen
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="model-viewer-footer">
+    <p>3D visualization By Dipendra Thakur</p>
+</div>
+</div>
+
+<div id="infoBox">Awaiting location & orientation...</div>
+
+<!-- libraries -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.min.js"></script>
+<script src="https://cdn.osmbuildings.org/4.1.1/OSMBuildings.js"></script>
+
+
+<script src="app.js"></script>
+</body>
+</html>
